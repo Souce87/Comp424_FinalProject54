@@ -23,6 +23,16 @@ class StudentAgent(Agent):
         Agent.step in agents/agent.py explains each argument and the time limit.
         """
         start = time.perf_counter()
+        moves = get_valid_moves(board, reserves, player)
+
+        # if move win then play it
+        for mv in moves:
+            b, r = copy_state(board, reserves)
+            execute_move(b, r, player, mv)
+            if check_winner(b, player) == player:
+                return mv
+        # else play random move legal
+        
         # ALLOW_MOVES and WIN_LENGTH (from constants) are the rule flags of this game.
         # helpers.get_valid_moves / check_winner already respect them; your own
         # move generator and evaluation function must too.
