@@ -31,6 +31,22 @@ class StudentAgent(Agent):
             execute_move(b, r, player, mv)
             if check_winner(b, player) == player:
                 return mv
+            
+
+        for mv in moves:
+            if time.perf_counter() - start > STEP_TIME_LIMIT - 0.05:
+                break
+            b, r = copy_state(board, reserves)
+            execute_move(b, r, player, mv)
+
+            for om in get_valid_moves(b, r, opponent):
+                b2, r2 = copy_state(b, r)
+                execute_move(b2, r2, opponent, om)
+                if check_winner(b2, opponent) == opponent:
+                    break  #opponent has a winning move, so we break to try next player move
+            else:
+                return mv  # no break means this move is safe
+            
         # else play random move legal
         
         # ALLOW_MOVES and WIN_LENGTH (from constants) are the rule flags of this game.
