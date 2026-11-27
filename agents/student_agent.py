@@ -111,6 +111,11 @@ class StudentAgent(Agent):
 
         return best_move
     
+     # ALLOW_MOVES and WIN_LENGTH (from constants) are the rule flags of this game.
+        # helpers.get_valid_moves / check_winner already respect them; your own
+        # move generator and evaluation function must too.
+        # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
+    
     #returns a winning score (or a losing score) if a player wins
     def terminal_score(self, board, mover, depth):
         other = self.opponent if mover == self.player else self.player
@@ -130,12 +135,12 @@ class StudentAgent(Agent):
             return 0  # ignored 
 
         if depth <= 0:
-            return self.evaluate(board, reserves)
+            return self.evaluate(board, self.player, self.opponent)
 
         mover = self.player if maximizing else self.opponent
         child_moves = get_valid_moves(board, reserves, mover)
         if not child_moves:
-            return self.evaluate(board, reserves)
+            return self.evaluate(board, self.player, self.opponent)
 
         if maximizing:
             best = -float("inf")
@@ -173,61 +178,3 @@ class StudentAgent(Agent):
                 if alpha >= beta:
                     break
             return best
-        
-
-    def evaluate(self, board, reserves): # need to choose a heuristic
-        top = top_view(board)
-        n = len(top)
-        L = WIN_LENGTH
-        weights = [0, 1, 10, 100, 1000]
-        score = 0
-
-        for r in range(n):
-            for c in range(n):
-                for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
-                    er, ec = r + dr * (L - 1), c + dc * (L - 1)
-                    if not (0 <= er < n and 0 <= ec < n):
-                        continue
-                    mine = theirs = 0
-                    dead = False
-                    for i in range(L):
-                        owner = top[r + dr * i][c + dc * i]
-                        if owner == self.player:
-                            mine += 1
-                        elif owner == self.opponent:
-                            theirs += 1
-                        elif owner != 0:        # blocked marker, if it shows up as non-zero
-                            dead = True
-                            break
-                    if dead:
-                        continue
-                    if theirs == 0 and mine > 0:
-                        score += weights[min(mine, 4)]
-                    elif mine == 0 and theirs > 0:
-                        score -= 2 * weights[min(theirs, 4)]
-
-        return score
-
-            
-
-        for mv in moves:
-            if time.perf_counter() - start > STEP_TIME_LIMIT - 0.05:
-                break
-            b, r = copy_state(board, reserves)
-            execute_move(b, r, player, mv)
-
-            for om in get_valid_moves(b, r, opponent):
-                b2, r2 = copy_state(b, r)
-                execute_move(b2, r2, opponent, om)
-                if check_winner(b2, opponent) == opponent:
-                    break  #opponent has a winning move, so we break to try next player move
-            else:
-                return mv  # no break means this move is safe
-            
-        # else play random move legal
-        
-        # ALLOW_MOVES and WIN_LENGTH (from constants) are the rule flags of this game.
-        # helpers.get_valid_moves / check_winner already respect them; your own
-        # move generator and evaluation function must too.
-        # TODO: replace with your search. Keep (time.perf_counter() - start) < STEP_TIME_LIMIT - margin.
-        return random_move(board, reserves, player)
