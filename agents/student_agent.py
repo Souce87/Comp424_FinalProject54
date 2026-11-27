@@ -8,7 +8,6 @@ import numpy as np
 import time
 import random
 
-DEPTH = 3
 WIN_SCORE = 100000
 
 class TimeUp(Exception):
@@ -74,7 +73,7 @@ class StudentAgent(Agent):
 
         self.player = player
         self.opponent = opponent
-        self.deadline = start + STEP_TIME_LIMIT - 0.05
+        self.deadline = start + STEP_TIME_LIMIT - 0.01
         self.time_up = False
 
         # if move win then play it
@@ -88,26 +87,35 @@ class StudentAgent(Agent):
         random.shuffle(moves)
         best_move = moves[0]
         best_val = -float("inf")
-        alpha, beta = -float("inf"), float("inf")
 
-        for mv in moves:
-            b, r = copy_state(board, reserves)
-            execute_move(b, r, player, mv)
+        depth = 3
 
-            t = self.terminal_score(b, player, DEPTH - 1)
-            if t is not None:
-                val = t
-            else:
-                val = self.alphabeta(b, r, DEPTH - 1, alpha, beta, False)
+        while True:
+
+            alpha, beta = -float("inf"), float("inf")
+
+            for mv in moves:
+                b, r = copy_state(board, reserves)
+                execute_move(b, r, player, mv)
+
+                t = self.terminal_score(b, player, depth - 1)
+                if t is not None:
+                    val = t
+                else:
+                    val = self.alphabeta(b, r, depth - 1, alpha, beta, False)
+
+                if self.time_up:
+                    break  # this move's value is incomplete (alpha beta stopped) so we ignore it and stop
+
+                if val > best_val:
+                    best_val, best_move = val, mv
+                
+                #the state were are at now is a max node
+                alpha = max(alpha, best_val)
 
             if self.time_up:
-                break  # this move's value is incomplete (alpha beta stopped) so we ignore it and stop
-
-            if val > best_val:
-                best_val, best_move = val, mv
-            
-            #the state were are at now is a max node
-            alpha = max(alpha, best_val)
+                break
+            depth += 1
 
         return best_move
     
@@ -139,8 +147,6 @@ class StudentAgent(Agent):
 
         mover = self.player if maximizing else self.opponent
         child_moves = get_valid_moves(board, reserves, mover)
-        if not child_moves:
-            return self.evaluate(board, self.player, self.opponent)
 
         if maximizing:
             best = -float("inf")
