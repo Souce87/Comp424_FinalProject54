@@ -6,6 +6,13 @@ from helpers import (Move, get_valid_moves, execute_move, check_winner,
 from constants import *
 import numpy as np
 import time
+import random
+
+DEPTH = 3
+WIN_SCORE = 100000
+
+class TimeUp(Exception):
+    pass
 
 @register_agent("student_agent")          # do not change this string
 class StudentAgent(Agent):
@@ -25,12 +32,112 @@ class StudentAgent(Agent):
         start = time.perf_counter()
         moves = get_valid_moves(board, reserves, player)
 
+        self.player = player
+        self.opponent = opponent
+        self.deadline = start + STEP_TIME_LIMIT - 0.05
+        self.time_up = False
+
         # if move win then play it
         for mv in moves:
             b, r = copy_state(board, reserves)
             execute_move(b, r, player, mv)
             if check_winner(b, player) == player:
                 return mv
+        
+        # alpha-beta search 
+        random.shuffle(moves)
+        best_move = moves[0]
+        best_val = -float("inf")
+        alpha, beta = -float("inf"), float("inf")
+
+        for mv in moves:
+            b, r = copy_state(board, reserves)
+            execute_move(b, r, player, mv)
+
+            t = self.terminal_score(b, player, DEPTH - 1)
+            if t is not None:
+                val = t
+            else:
+                val = self.alphabeta(b, r, DEPTH - 1, alpha, beta, False)
+
+            if self.time_up:
+                break  # this move's value is incomplete (alpha beta stopped) so we ignore it and stop
+
+            if val > best_val:
+                best_val, best_move = val, mv
+            
+            #the state were are at now is a max node
+            alpha = max(alpha, best_val)
+
+        return best_move
+    
+    #returns a winning score (or a losing score) if a player wins
+    def terminal_score(self, board, mover, depth):
+        other = self.opponent if mover == self.player else self.player
+
+        if check_winner(board, other) == other:
+            return (WIN_SCORE + depth) if other == self.player else -(WIN_SCORE + depth)
+        
+        if check_winner(board, mover) == mover:
+            return (WIN_SCORE + depth) if mover == self.player else -(WIN_SCORE + depth)
+        
+        return None
+    
+    
+    def alphabeta(self, board, reserves, depth, alpha, beta, maximizing):
+        if time.perf_counter() > self.deadline:
+            self.time_up = True
+            return 0  # ignored 
+
+        if depth <= 0:
+            return self.evaluate(board, reserves)
+
+        mover = self.player if maximizing else self.opponent
+        child_moves = get_valid_moves(board, reserves, mover)
+        if not child_moves:
+            return self.evaluate(board, reserves)
+
+        if maximizing:
+            best = -float("inf")
+            for mv in child_moves:
+                b, r = copy_state(board, reserves)
+                execute_move(b, r, mover, mv)
+
+                t = self.terminal_score(b, mover, depth - 1)
+                val = t if t is not None else self.alphabeta(b, r, depth - 1, alpha, beta, False)
+
+                if self.time_up: #recursively return 0 when time is up
+                    return 0
+                
+                best = max(best, val)
+                alpha = max(alpha, best)
+                if alpha >= beta:
+                    break
+
+            return best
+        
+        else:
+            best = float("inf")
+            for mv in child_moves:
+                b, r = copy_state(board, reserves)
+                execute_move(b, r, mover, mv)
+
+                t = self.terminal_score(b, mover, depth - 1)
+                val = t if t is not None else self.alphabeta(b, r, depth - 1, alpha, beta, True)
+
+                if self.time_up:
+                    return 0
+                
+                best = min(best, val)
+                beta = min(beta, best)
+                if alpha >= beta:
+                    break
+            return best
+        
+
+    def evaluate(self, board, reserves): # need to choose a heuristic
+        return 0
+
             
 
         for mv in moves:
