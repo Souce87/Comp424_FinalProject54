@@ -73,7 +73,7 @@ class StudentAgent(Agent):
 
         self.player = player
         self.opponent = opponent
-        self.deadline = start + STEP_TIME_LIMIT - 0.01
+        self.deadline = start + STEP_TIME_LIMIT - 0.05
         self.time_up = False
 
         # if move win then play it
